@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
-import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
+import { rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
+import { checkRateLimitShared } from '@/lib/rate-limit-shared'
 import { getT } from '@/lib/i18n/translate'
 
 const t = getT('Api')
@@ -33,7 +34,7 @@ export async function POST(request: Request, { params }: Params) {
 
     // Reuse the send bucket: this is a cheap per-user inbox action and
     // toggling it in a tight loop has no legitimate use.
-    const limit = checkRateLimit(`ai-takeover:${userId}`, RATE_LIMITS.send)
+    const limit = await checkRateLimitShared(`ai-takeover:${userId}`, RATE_LIMITS.send)
     if (!limit.success) return rateLimitResponse(limit)
 
     const { conversationId } = await params

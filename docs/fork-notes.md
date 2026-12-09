@@ -132,3 +132,20 @@ HTTP handlers, and the retry cron needs to call it). Git won't follow
 this as a rename, so when upstream changes the webhook route, port the
 processing changes into `webhook-processor.ts` by hand and keep the
 fork's `route.ts`.
+
+## Shared rate limits (migration 903)
+
+The built-in limiter counts in memory, per process. That's correct on
+one server (Hostinger, a single VPS or Docker container), but on
+serverless or several processes each instance only sees part of the
+traffic, so limits are effectively multiplied.
+
+Set `RATE_LIMIT_BACKEND=postgres` to count in a shared Postgres table
+instead. It applies to the limits where an overrun costs something:
+public API keys, invitation token lookups, message and broadcast
+sends, and AI drafts / auto-replies. Other limits stay in memory. If
+the database call fails, it falls back to in-memory limits and logs
+once.
+
+Leave it unset on a single-instance deploy; it adds one database call
+to each of those requests.
