@@ -51,14 +51,15 @@ UPDATE public.app_settings SET signup_mode = 'invite_only';
 
 ## Scheduled jobs (required)
 
-Automation waits, scheduled steps, flow timeouts and broadcast
-delivery only run reliably when something calls these endpoints every
+Automation waits, scheduled steps, flow timeouts, broadcast delivery
+and webhook retries only run reliably when something calls these endpoints every
 minute:
 
 ```
 GET /api/automations/cron
 GET /api/flows/cron
 GET /api/broadcasts/cron
+GET /api/webhook-events/cron
 Header: x-cron-secret: <AUTOMATION_CRON_SECRET>
 ```
 
@@ -101,3 +102,33 @@ Safety limits:
   example if the cron was down); use Resume.
 - The header image/video/document chosen in the wizard is now stored
   on the broadcast (`header_media_url`), so resumed sends use it too.
+
+## Durable webhook events (migration 902)
+
+Every verified WhatsApp webhook payload is saved to `webhook_events`
+before Meta gets its 200, then processed. After processing, each
+inbound message in the payload is checked against the `messages`
+table; if any is missing, or processing threw, the event is marked
+`failed` and `GET /api/webhook-events/cron` retries it after 1, 5, 15
+and 60 minutes. After 5 attempts it becomes `dead` and stays in the
+table (30 days) for inspection. Processed rows are deleted after 7
+days, because payloads contain message text.
+
+Re-processing is safe: an existing message is skipped, and status
+updates are deduplicated.
+
+To see problems:
+
+```sql
+SELECT received_at, status, attempts, last_error
+FROM webhook_events WHERE status IN ('failed', 'dead')
+ORDER BY received_at DESC;
+```
+
+**Upstream merges:** the webhook processing code moved from
+`src/app/api/whatsapp/webhook/route.ts` to
+`src/lib/whatsapp/webhook-processor.ts` (a route file can only export
+HTTP handlers, and the retry cron needs to call it). Git won't follow
+this as a rename, so when upstream changes the webhook route, port the
+processing changes into `webhook-processor.ts` by hand and keep the
+fork's `route.ts`.
