@@ -15,8 +15,12 @@ interface Write {
   update?: Record<string, unknown>;
 }
 
-/** Records updates; every count query answers with `pending`. */
-function fakeDb(writes: Write[], pending = 0): SupabaseClient {
+/**
+ * Records updates; every count query answers with `pending`. The first
+ * `failUpdates` recipient-row updates come back with an error.
+ */
+function fakeDb(writes: Write[], pending = 0, failUpdates = 0): SupabaseClient {
+  let failuresLeft = failUpdates;
   return {
     from(table: string) {
       const w: Write = { table };
@@ -29,8 +33,13 @@ function fakeDb(writes: Write[], pending = 0): SupabaseClient {
         select: () => b,
         eq: () => b,
         in: () => b,
-        then: (resolve: (r: unknown) => unknown) =>
-          resolve({ data: null, error: null, count: pending }),
+        then: (resolve: (r: unknown) => unknown) => {
+          if (w.update && table === 'broadcast_recipients' && failuresLeft > 0) {
+            failuresLeft--;
+            return resolve({ data: null, error: { message: 'connection reset' } });
+          }
+          return resolve({ data: null, error: null, count: pending });
+        },
       };
       return b;
     },
@@ -109,5 +118,30 @@ describe('deliverBroadcast', () => {
   it('omits messageParams when no header media was chosen', async () => {
     await deliverBroadcast(fakeDb([]), plan(1, { headerMediaUrl: null }));
     expect(sendTemplateMessage.mock.calls[0][0]).not.toHaveProperty('messageParams');
+  });
+
+  it('retries a failed stamp so a sent message is not left pending', async () => {
+    const writes: Write[] = [];
+    const waits: number[] = [];
+    await deliverBroadcast(fakeDb(writes, 0, 2), plan(1), {
+      sleep: async (ms) => {
+        waits.push(ms);
+      },
+    });
+    const stamps = writes.filter((w) => w.table === 'broadcast_recipients');
+    expect(stamps).toHaveLength(3);
+    expect(stamps.every((w) => w.update?.status === 'sent')).toBe(true);
+    expect(waits).toEqual([250, 1000]);
+  });
+
+  it('gives up after the last retry and keeps going', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const writes: Write[] = [];
+    const result = await deliverBroadcast(fakeDb(writes, 0, 4), plan(2), {
+      sleep: async () => {},
+    });
+    expect(result.attempted).toBe(2);
+    expect(errors).toHaveBeenCalledWith(expect.stringContaining('may be sent again'));
+    errors.mockRestore();
   });
 });

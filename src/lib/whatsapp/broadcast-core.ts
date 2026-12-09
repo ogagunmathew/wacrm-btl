@@ -89,6 +89,44 @@ export interface DeliverOptions {
    * killed mid-send (which strands a lock and risks a duplicate send).
    */
   deadline?: number;
+  /** Test hook for the stamp retry waits. */
+  sleep?: (ms: number) => Promise<void>;
+}
+
+/**
+ * Waits between attempts to stamp a recipient row (fork). A message
+ * Meta accepted but we failed to mark 'sent' stays 'pending', and the
+ * broadcast cron would send it again within a minute — so a transient
+ * database error is worth riding out rather than ignoring.
+ */
+export const STAMP_RETRY_DELAYS_MS = [250, 1000, 3000];
+
+const realSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+async function stampRecipient(
+  db: SupabaseClient,
+  recipientRowId: string,
+  patch: Record<string, unknown>,
+  sleep: (ms: number) => Promise<void> = realSleep
+): Promise<void> {
+  let lastError = '';
+  for (let attempt = 0; attempt <= STAMP_RETRY_DELAYS_MS.length; attempt++) {
+    if (attempt > 0) await sleep(STAMP_RETRY_DELAYS_MS[attempt - 1]);
+    try {
+      const { error } = await db
+        .from('broadcast_recipients')
+        .update(patch)
+        .eq('id', recipientRowId);
+      if (!error) return;
+      lastError = error.message;
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : String(err);
+    }
+  }
+  console.error(
+    `[broadcast] could not mark recipient ${recipientRowId} ${String(patch.status)} — ` +
+      `it may be sent again on the next pass: ${lastError}`
+  );
 }
 
 export interface DeliverResult {
@@ -333,23 +371,27 @@ export async function deliverBroadcast(
     }
 
     if (sentMessageId) {
-      await db
-        .from('broadcast_recipients')
-        .update({
+      await stampRecipient(
+        db,
+        recipient.recipientRowId,
+        {
           status: 'sent',
           sent_at: new Date().toISOString(),
           whatsapp_message_id: sentMessageId,
           error_message: null,
-        })
-        .eq('id', recipient.recipientRowId);
+        },
+        options.sleep
+      );
     } else {
-      await db
-        .from('broadcast_recipients')
-        .update({
+      await stampRecipient(
+        db,
+        recipient.recipientRowId,
+        {
           status: 'failed',
           error_message: lastError || 'Unknown error',
-        })
-        .eq('id', recipient.recipientRowId);
+        },
+        options.sleep
+      );
     }
   }
 
