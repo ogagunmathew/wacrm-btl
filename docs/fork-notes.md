@@ -151,8 +151,12 @@ ORDER BY received_at DESC;
 `src/lib/whatsapp/webhook-processor.ts` (a route file can only export
 HTTP handlers, and the retry cron needs to call it). Git won't follow
 this as a rename, so when upstream changes the webhook route, port the
-processing changes into `webhook-processor.ts` by hand and keep the
-fork's `route.ts`.
+processing changes by hand and keep the fork's `route.ts`. The
+processor is split by concern: `webhook-types.ts` (payload shapes),
+`webhook-status.ts` (delivery statuses), `webhook-message-content.ts`
+(content and media parsing), `webhook-contacts.ts` (contact and
+conversation lookup), with the dispatch loop, reactions and
+`processMessage` left in `webhook-processor.ts`.
 
 ## Shared rate limits (migration 903)
 
