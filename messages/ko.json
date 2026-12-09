@@ -2326,7 +2326,10 @@
     "creating": "계정 만드는 중...",
     "submit": "계정 만들기",
     "haveAccount": "이미 계정이 있으신가요?",
-    "signIn": "로그인"
+    "signIn": "로그인",
+    "inviteOnlyTitle": "초대 전용",
+    "inviteOnlyDesc": "이 워크스페이스는 초대를 받은 경우에만 계정을 만들 수 있습니다. 팀 소유자나 관리자에게 초대 링크를 요청하세요.",
+    "inviteInvalid": "이 초대 링크는 유효하지 않거나 만료되었거나 이미 사용되었습니다. 새 링크를 요청하세요."
   },
   "ForgotPasswordPage": {
     "checkEmailTitle": "이메일을 확인하세요",

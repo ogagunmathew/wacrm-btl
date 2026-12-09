@@ -2326,7 +2326,10 @@
     "creating": "Creando cuenta...",
     "submit": "Crear cuenta",
     "haveAccount": "¿Ya tienes una cuenta?",
-    "signIn": "Iniciar sesión"
+    "signIn": "Iniciar sesión",
+    "inviteOnlyTitle": "Solo por invitación",
+    "inviteOnlyDesc": "En este espacio de trabajo solo se crean cuentas por invitación. Pide un enlace de invitación al propietario o a un administrador de tu equipo.",
+    "inviteInvalid": "Este enlace de invitación no es válido, ha caducado o ya se usó. Pide uno nuevo."
   },
   "ForgotPasswordPage": {
     "checkEmailTitle": "Revisa tu correo",

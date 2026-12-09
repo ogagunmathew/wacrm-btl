@@ -2326,7 +2326,10 @@
     "creating": "Criando conta...",
     "submit": "Criar conta",
     "haveAccount": "Já tem uma conta?",
-    "signIn": "Entrar"
+    "signIn": "Entrar",
+    "inviteOnlyTitle": "Somente por convite",
+    "inviteOnlyDesc": "Novas contas neste espaço de trabalho são criadas somente por convite. Peça um link de convite ao proprietário ou a um administrador da sua equipe.",
+    "inviteInvalid": "Este link de convite é inválido, expirou ou já foi usado. Peça um novo."
   },
   "ForgotPasswordPage": {
     "checkEmailTitle": "Verifique seu e-mail",

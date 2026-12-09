@@ -2326,7 +2326,10 @@
     "creating": "Creating account...",
     "submit": "Create account",
     "haveAccount": "Already have an account?",
-    "signIn": "Sign in"
+    "signIn": "Sign in",
+    "inviteOnlyTitle": "Invite only",
+    "inviteOnlyDesc": "New accounts on this workspace are by invitation only. Ask your team's owner or an admin for an invite link.",
+    "inviteInvalid": "This invite link is invalid, expired or already used. Ask for a new one."
   },
   "ForgotPasswordPage": {
     "checkEmailTitle": "Check your email",
