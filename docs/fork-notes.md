@@ -51,31 +51,52 @@ UPDATE public.app_settings SET signup_mode = 'invite_only';
 
 ## Scheduled jobs (required)
 
-Automation waits, scheduled steps, flow timeouts, broadcast delivery
-and webhook retries only run reliably when something calls these endpoints every
-minute:
+Automation waits, flow timeouts, broadcast delivery and webhook retries
+only run when something calls the scheduler every minute. Use the
+single combined endpoint:
 
 ```
-GET /api/automations/cron
-GET /api/flows/cron
-GET /api/broadcasts/cron
-GET /api/webhook-events/cron
+GET /api/cron
 Header: x-cron-secret: <AUTOMATION_CRON_SECRET>
 ```
 
-Both return `503` until `AUTOMATION_CRON_SECRET` is set in the
-environment, and `401` if the header doesn't match.
+It runs all four jobs in parallel (automations, flows, broadcasts,
+webhook-events) and records a heartbeat for each, which
+`/api/health/ops` checks. It returns `503` until
+`AUTOMATION_CRON_SECRET` is set and `401` if the header doesn't match.
+The individual endpoints (`/api/automations/cron`, `/api/flows/cron`,
+`/api/broadcasts/cron`, `/api/webhook-events/cron`) still work, but
+don't record heartbeats.
 
 Options, depending on where the app runs:
 
-- **Hostinger / any server with cron**: a crontab entry per endpoint,
-  e.g.
-  `* * * * * curl -fsS -H "x-cron-secret: $SECRET" https://YOUR_DOMAIN/api/automations/cron`
-  (repeat for the other two)
+- **Hostinger / any server with cron**:
+  `* * * * * curl -fsS -H "x-cron-secret: $SECRET" https://YOUR_DOMAIN/api/cron`
 - **Vercel**: Vercel Cron cannot send custom headers, so use an
   external pinger instead.
 - **External pinger** (cron-job.org, Upstash QStash, EasyCron): a
   one-minute GET job with the custom header.
+
+## Monitoring (migration 904)
+
+`GET /api/health/ops?token=<OPS_HEALTH_TOKEN>` returns `200` when all
+is well and `503` with a list of problems when:
+
+- the scheduler hasn't called `/api/cron` for 5 minutes (or ever),
+- a job hasn't succeeded for 15 minutes,
+- any webhook event gave up after retries in the last 24 hours, or 10+
+  are waiting to retry,
+- a broadcast has been stuck in "sending" for 15 minutes.
+
+It returns counts only, never customer data. Point a free uptime
+monitor (UptimeRobot, Better Stack, Healthchecks.io) at it with a
+1–5 minute interval to get email/SMS alerts. The token may also be
+sent as an `x-health-token` header. Generate one with
+`node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"`.
+
+For exception-level error tracking (stack traces from any route), add
+an error tracker such as Sentry separately; this endpoint covers the
+background work that would otherwise fail silently.
 
 ## Server-side broadcasts (migration 901)
 
