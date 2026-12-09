@@ -1008,8 +1008,8 @@
       "toastFailedDraft": "Error al guardar el borrador: {error}",
       "toastDraftSaved": "Borrador guardado",
       "broadcastFailed": "Falló la difusión",
-      "toastSendTakenOver": "Otro envío tomó el control de esta difusión, así que esta pestaña dejó de enviar. Abre la difusión para seguir su progreso.",
-      "toastSendInterrupted": "El envío se detuvo porque se perdió la conexión con el servidor. Abre la difusión y usa Reanudar envío para enviar a los destinatarios restantes. El botón aparece en un máximo de 5 minutos."
+      "toastSendStarted": "Difusión iniciada. Se envía desde el servidor, así que puedes cerrar esta página.",
+      "toastSendQueued": "Difusión guardada. El envío empezará en menos de un minuto; puedes cerrar esta página."
     },
     "wizard": {
       "next": "Siguiente",

@@ -203,6 +203,39 @@ export default function BroadcastDetailPage() {
     fetchData();
   }, [fetchData]);
 
+  // Delivery runs on the server (fork, migration 901), so a campaign
+  // keeps progressing after this page opens. While it is 'sending',
+  // refresh the broadcast row (its counts are trigger-maintained) every
+  // few seconds, and the full recipient list less often — that list can
+  // be thousands of rows. A final full reload runs once it settles.
+  const isSending = broadcast?.status === 'sending';
+  useEffect(() => {
+    if (!isSending) return;
+    const supabase = createClient();
+    let tick = 0;
+    let cancelled = false;
+    const timer = setInterval(async () => {
+      tick++;
+      if (tick % 4 === 0) {
+        await fetchData();
+        return;
+      }
+      const { data: bc } = await supabase
+        .from('broadcasts')
+        .select('*')
+        .eq('id', broadcastId)
+        .single();
+      if (cancelled || !bc) return;
+      setBroadcast(bc);
+      setDeliveryInFlight(await isBroadcastDeliveryInFlight(supabase, broadcastId));
+      if (bc.status !== 'sending') await fetchData();
+    }, 5000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [isSending, broadcastId, fetchData]);
+
   const filteredRecipients = useMemo(
     () =>
       statusFilter === 'all'

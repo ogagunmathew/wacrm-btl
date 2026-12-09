@@ -44,11 +44,19 @@ const t = getT('Api');
 // The fan-out below is sequential over up to 1 000 recipients.
 export const maxDuration = 300;
 
+/**
+ * Stop starting new sends this long before maxDuration (fork). Whatever
+ * is left stays 'pending' and the broadcast cron finishes it, instead
+ * of the host killing the pass mid-send.
+ */
+const SAFETY_MARGIN_MS = 60_000;
+
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   let claimedId: string | null = null;
+  const deadline = Date.now() + maxDuration * 1000 - SAFETY_MARGIN_MS;
 
   try {
     // Same gate as the batch send endpoint: running a broadcast is a
@@ -101,7 +109,7 @@ export async function POST(
     const admin = supabaseAdmin();
     after(async () => {
       try {
-        await deliverBroadcast(admin, plan);
+        await deliverBroadcast(admin, plan, { deadline });
       } catch (err) {
         console.error(
           '[broadcast-resume] delivery threw:',

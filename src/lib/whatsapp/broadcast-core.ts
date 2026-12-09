@@ -72,6 +72,30 @@ export interface BroadcastPlan {
   planned: PlannedRecipient[];
   /** Phones rejected up front (invalid E.164) — counted as failed. */
   rejected: number;
+  /**
+   * Header media link for IMAGE/VIDEO/DOCUMENT templates, persisted on
+   * the broadcast row (migration 901). Absent → the template's stored
+   * URL is used.
+   */
+  headerMediaUrl?: string | null;
+}
+
+export interface DeliverOptions {
+  /**
+   * Epoch ms after which no new recipient is started. The pass stops
+   * between recipients, leaves the rest 'pending', and skips
+   * finalisation so the broadcast stays 'sending' for the next pass.
+   * Keeps a pass inside the host's function timeout instead of being
+   * killed mid-send (which strands a lock and risks a duplicate send).
+   */
+  deadline?: number;
+}
+
+export interface DeliverResult {
+  /** Recipients attempted this pass (sent or failed). */
+  attempted: number;
+  /** True when the deadline cut the pass short. */
+  stoppedEarly: boolean;
 }
 
 export interface CreatedBroadcastPlan extends BroadcastPlan {
@@ -267,9 +291,19 @@ export async function createBroadcast(
  */
 export async function deliverBroadcast(
   db: SupabaseClient,
-  plan: BroadcastPlan
-): Promise<void> {
+  plan: BroadcastPlan,
+  options: DeliverOptions = {}
+): Promise<DeliverResult> {
+  const messageParams = plan.headerMediaUrl
+    ? { headerMediaUrl: plan.headerMediaUrl }
+    : undefined;
+  let attempted = 0;
+
   for (const recipient of plan.planned) {
+    if (options.deadline !== undefined && Date.now() >= options.deadline) {
+      return { attempted, stoppedEarly: true };
+    }
+    attempted++;
     const variants = phoneVariants(recipient.phone);
     let sentMessageId: string | null = null;
     let lastError: string | null = null;
@@ -285,6 +319,7 @@ export async function deliverBroadcast(
           language: plan.templateLanguage,
           template: plan.templateRow ?? undefined,
           params: recipient.params,
+          ...(messageParams ? { messageParams } : {}),
         });
         sentMessageId = result.messageId;
         lastError = null;
@@ -319,6 +354,7 @@ export async function deliverBroadcast(
   }
 
   await finalizeBroadcastStatus(db, plan.broadcastId);
+  return { attempted, stoppedEarly: false };
 }
 
 /**

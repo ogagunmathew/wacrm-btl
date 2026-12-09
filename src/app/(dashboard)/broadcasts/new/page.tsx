@@ -41,7 +41,7 @@ export default function NewBroadcastPage() {
     if (!template) return;
 
     try {
-      const { broadcastId, interruption } = await createAndSendBroadcast({
+      const { broadcastId, handoff } = await createAndSendBroadcast({
         name,
         template,
         audience: {
@@ -55,8 +55,9 @@ export default function NewBroadcastPage() {
         variables,
         headerMediaUrl,
       });
-      if (interruption === 'lease_lost') toast.warning(t('toastSendTakenOver'));
-      if (interruption === 'lease_error') toast.error(t('toastSendInterrupted'));
+      // Delivery runs on the server now, so leaving the page is safe.
+      if (handoff === 'started') toast.success(t('toastSendStarted'));
+      else toast.info(t('toastSendQueued'));
       router.push(`/broadcasts/${broadcastId}`);
     } catch (err) {
       // Previously swallowed with console.error — the wizard would

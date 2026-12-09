@@ -51,12 +51,14 @@ UPDATE public.app_settings SET signup_mode = 'invite_only';
 
 ## Scheduled jobs (required)
 
-Automation waits, scheduled steps and flow timeouts only run when
-something calls these endpoints every minute:
+Automation waits, scheduled steps, flow timeouts and broadcast
+delivery only run reliably when something calls these endpoints every
+minute:
 
 ```
 GET /api/automations/cron
 GET /api/flows/cron
+GET /api/broadcasts/cron
 Header: x-cron-secret: <AUTOMATION_CRON_SECRET>
 ```
 
@@ -68,7 +70,34 @@ Options, depending on where the app runs:
 - **Hostinger / any server with cron**: a crontab entry per endpoint,
   e.g.
   `* * * * * curl -fsS -H "x-cron-secret: $SECRET" https://YOUR_DOMAIN/api/automations/cron`
+  (repeat for the other two)
 - **Vercel**: Vercel Cron cannot send custom headers, so use an
   external pinger instead.
 - **External pinger** (cron-job.org, Upstash QStash, EasyCron): a
   one-minute GET job with the custom header.
+
+## Server-side broadcasts (migration 901)
+
+Broadcasts are sent by the server, not the browser tab, so closing the
+page no longer stops a campaign.
+
+1. The wizard saves the broadcast as `draft`, inserts every recipient
+   with its resolved template variables, then flips it to `sending`.
+2. It asks the server to start right away
+   (`POST /api/whatsapp/broadcast/{id}/resume`). Each pass sends up to
+   1,000 recipients and stops a minute before the host's time limit.
+3. `GET /api/broadcasts/cron` finishes whatever is left: large
+   audiences, a pass cut short, a server restart.
+
+Every pass takes the same delivery lock, so the wizard, the cron, the
+public API and the Resume button can never send the same broadcast
+twice at once.
+
+Safety limits:
+
+- Broadcasts created before migration 901 have `server_delivery =
+  false` and are never sent automatically; use Resume.
+- A broadcast untouched for 24 hours is skipped by the cron (for
+  example if the cron was down); use Resume.
+- The header image/video/document chosen in the wizard is now stored
+  on the broadcast (`header_media_url`), so resumed sends use it too.

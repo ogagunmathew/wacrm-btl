@@ -1008,8 +1008,8 @@
       "toastFailedDraft": "초안 저장 실패: {error}",
       "toastDraftSaved": "초안이 저장되었습니다",
       "broadcastFailed": "브로드캐스트 실패",
-      "toastSendTakenOver": "다른 전송 작업이 이 브로드캐스트를 넘겨받아 이 탭에서는 전송을 중단했습니다. 브로드캐스트를 열어 진행 상황을 확인하세요.",
-      "toastSendInterrupted": "서버 연결이 끊겨 전송이 중단되었습니다. 브로드캐스트를 열고 이어서 발송을 눌러 남은 수신자에게 보내세요. 버튼은 5분 이내에 표시됩니다."
+      "toastSendStarted": "브로드캐스트가 시작되었습니다. 서버에서 발송되므로 이 페이지를 닫아도 됩니다.",
+      "toastSendQueued": "브로드캐스트가 저장되었습니다. 1분 안에 발송이 시작되며, 이 페이지를 닫아도 됩니다."
     },
     "wizard": {
       "next": "다음",

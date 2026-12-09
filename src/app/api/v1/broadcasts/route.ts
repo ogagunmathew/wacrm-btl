@@ -37,11 +37,11 @@ import { requireApiKey } from '@/lib/auth/api-context';
 export const maxDuration = 60;
 import { ok, fail, toApiErrorResponse } from '@/lib/api/v1/respond';
 import { resolveAuditUserId, ContactError } from '@/lib/api/v1/contacts';
-import {
-  createBroadcast,
-  deliverBroadcast,
-  BroadcastError,
-} from '@/lib/whatsapp/broadcast-core';
+import { createBroadcast, BroadcastError } from '@/lib/whatsapp/broadcast-core';
+import { runBroadcastPass } from '@/lib/whatsapp/broadcast-worker';
+
+/** Stop starting new sends this long before maxDuration (fork). */
+const SAFETY_MARGIN_MS = 10_000;
 
 export async function POST(request: Request) {
   try {
@@ -74,10 +74,26 @@ export async function POST(request: Request) {
       })),
     });
 
-    // Fan out after the response is sent. Uses the same service-role
-    // client — no request-scoped auth needed for the Meta calls or
-    // the account-scoped row updates.
-    after(() => deliverBroadcast(ctx.supabase, plan));
+    // Fan out after the response is sent, through the same claimed
+    // pass the broadcast cron uses (fork). Claiming matters now that
+    // the cron also drains 'sending' broadcasts: an unclaimed send here
+    // could race it and message recipients twice. Whatever doesn't fit
+    // before the deadline is finished by the cron. Uses the same
+    // service-role client — no request-scoped auth needed.
+    const deadline = Date.now() + maxDuration * 1000 - SAFETY_MARGIN_MS;
+    after(async () => {
+      const outcome = await runBroadcastPass(
+        ctx.supabase,
+        ctx.accountId,
+        plan.broadcastId,
+        { deadline }
+      );
+      if (outcome.status === 'error') {
+        console.error(
+          `[v1/broadcasts] ${plan.broadcastId} not sendable: ${outcome.code} — ${outcome.message}`
+        );
+      }
+    });
 
     return ok(
       {

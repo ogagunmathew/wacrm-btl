@@ -1008,8 +1008,8 @@
       "toastFailedDraft": "Falha ao salvar o rascunho: {error}",
       "toastDraftSaved": "Rascunho salvo",
       "broadcastFailed": "Falha no disparo",
-      "toastSendTakenOver": "Outro envio assumiu esta transmissão, então esta aba parou de enviar. Abra a transmissão para acompanhar o progresso.",
-      "toastSendInterrupted": "O envio parou porque a conexão com o servidor caiu. Abra a transmissão e use Retomar envio para enviar aos destinatários restantes. O botão aparece em até 5 minutos."
+      "toastSendStarted": "Transmissão iniciada. Ela é enviada pelo servidor, então você pode fechar esta página.",
+      "toastSendQueued": "Transmissão salva. O envio começa em até um minuto — você pode fechar esta página."
     },
     "wizard": {
       "next": "Avançar",

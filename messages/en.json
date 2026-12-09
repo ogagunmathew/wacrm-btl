@@ -1008,8 +1008,8 @@
       "toastFailedDraft": "Failed to save draft: {error}",
       "toastDraftSaved": "Draft saved",
       "broadcastFailed": "Broadcast failed",
-      "toastSendTakenOver": "Another delivery took over this broadcast, so this tab stopped sending. Open the broadcast to follow its progress.",
-      "toastSendInterrupted": "Sending stopped because the connection to the server dropped. Open the broadcast and select Resume sending to reach the remaining recipients. The button appears within 5 minutes."
+      "toastSendStarted": "Broadcast started. It sends from the server, so you can close this page.",
+      "toastSendQueued": "Broadcast saved. Sending will start within a minute — you can close this page."
     },
     "wizard": {
       "next": "Next",
