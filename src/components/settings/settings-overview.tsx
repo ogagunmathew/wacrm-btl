@@ -138,6 +138,9 @@ export function SettingsOverview({
     return () => {
       cancelled = true;
     };
+  // Keyed on user?.id, not user: Supabase hands back a new user object on
+  // every token refresh, which would refetch for nothing.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, accountId, canManageMembers]);
 
   const displayName = profile?.full_name || profile?.email || t('yourAccount');

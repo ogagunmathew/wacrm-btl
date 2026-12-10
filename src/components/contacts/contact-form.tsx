@@ -80,6 +80,9 @@ export function ContactForm({
       setDupMatch(null);
       fetchTags();
     }
+  // Re-initialise only when the dialog opens or the contact changes;
+  // re-reading contactTags mid-edit would wipe the user's tag picks.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, contact]);
 
   // Look up an existing contact with this number (new contacts only).
