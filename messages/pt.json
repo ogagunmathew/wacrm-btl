@@ -3039,5 +3039,11 @@
       "metaApiStatus": "Erro da API da Meta: {status}",
       "syncFailed": "Falha ao sincronizar os modelos"
     }
+  },
+  "ErrorBoundary": {
+    "title": "Algo deu errado",
+    "description": "Esta página encontrou um erro inesperado. Ele já foi reportado. Tente novamente ou recarregue a página.",
+    "retry": "Tentar novamente",
+    "reference": "Referência: {digest}"
   }
 }

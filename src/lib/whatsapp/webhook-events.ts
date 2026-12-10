@@ -26,6 +26,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import type { WhatsAppWebhookPayload } from '@/lib/whatsapp/webhook-processor'
+import { reportError } from '@/lib/ops/report-error'
 
 /** Attempts, including the first inline run, before an event is dead. */
 export const MAX_ATTEMPTS = 5
@@ -70,15 +71,16 @@ export async function recordWebhookEvent(
       .select('id')
       .single()
     if (error || !data) {
-      console.error('[webhook-events] could not record event:', error?.message)
+      reportError('[webhook-events] could not record event:', error?.message, {
+        area: 'webhook-event.record',
+      })
       return null
     }
     return (data as { id: string }).id
   } catch (err) {
-    console.error(
-      '[webhook-events] could not record event:',
-      err instanceof Error ? err.message : err
-    )
+    reportError('[webhook-events] could not record event:', err, {
+      area: 'webhook-event.record',
+    })
     return null
   }
 }
@@ -145,7 +147,7 @@ export async function runWebhookEvent(
     try {
       await process(payload)
     } catch (error) {
-      console.error('Error processing webhook:', error)
+      reportError('Error processing webhook:', error, { area: 'webhook-event.untracked' })
     }
     return 'untracked'
   }
@@ -173,8 +175,16 @@ export async function runWebhookEvent(
   }
 
   const retryAt = nextAttemptAt(attempts, at)
-  console.error(
-    `[webhook-events] event ${eventId} attempt ${attempts} failed${retryAt ? '' : ' (giving up)'}: ${failure}`
+  // A failed attempt that will be retried is a warning; giving up is an
+  // error — that message is lost unless someone replays the event.
+  reportError(
+    `[webhook-events] event ${eventId} attempt ${attempts} failed${retryAt ? '' : ' (giving up)'}:`,
+    failure,
+    {
+      area: retryAt ? 'webhook-event.failed' : 'webhook-event.dead',
+      level: retryAt ? 'warning' : 'error',
+      tags: { webhook_event_id: eventId, attempt: attempts },
+    }
   )
   await settle(db, eventId, {
     status: retryAt ? 'failed' : 'dead',

@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
@@ -162,4 +163,20 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default withNextIntl(nextConfig);
+// Fork: upload source maps to Sentry so stack traces show the original
+// code. Only when SENTRY_AUTH_TOKEN (plus SENTRY_ORG / SENTRY_PROJECT)
+// is set at build time; otherwise the build is untouched. Error
+// reporting itself only needs SENTRY_DSN — see src/instrumentation.ts.
+const withSentry = (config: NextConfig): NextConfig =>
+  process.env.SENTRY_AUTH_TOKEN
+    ? withSentryConfig(config, {
+        org: process.env.SENTRY_ORG,
+        project: process.env.SENTRY_PROJECT,
+        authToken: process.env.SENTRY_AUTH_TOKEN,
+        silent: !process.env.CI,
+        telemetry: false,
+        sourcemaps: { deleteSourcemapsAfterUpload: true },
+      })
+    : config;
+
+export default withSentry(withNextIntl(nextConfig));

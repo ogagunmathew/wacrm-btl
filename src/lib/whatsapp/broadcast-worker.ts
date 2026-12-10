@@ -30,6 +30,7 @@ import {
   planBroadcastResume,
   releaseBroadcastDelivery,
 } from '@/lib/whatsapp/broadcast-resume';
+import { reportError } from '@/lib/ops/report-error';
 
 /**
  * A server-delivered broadcast untouched for this long is left alone
@@ -158,19 +159,20 @@ export async function drainServerBroadcasts(
       else if (outcome.status === 'done') summary.done++;
       else if (outcome.status === 'error') {
         summary.errors++;
-        console.error(
-          `[broadcast-worker] broadcast ${row.id} not sendable: ${outcome.code} — ${outcome.message}`
-        );
+        reportError(`[broadcast-worker] broadcast ${row.id} not sendable:`, `${outcome.code} — ${outcome.message}`, {
+          area: 'broadcast.not-sendable',
+          tags: { broadcast_id: row.id, account_id: row.account_id, code: outcome.code },
+        });
       } else {
         summary.delivered++;
         summary.attempted += outcome.attempted;
       }
     } catch (err) {
       summary.errors++;
-      console.error(
-        `[broadcast-worker] pass for ${row.id} threw:`,
-        err instanceof Error ? err.message : err
-      );
+      reportError(`[broadcast-worker] pass for ${row.id} threw:`, err, {
+        area: 'broadcast.pass-threw',
+        tags: { broadcast_id: row.id, account_id: row.account_id },
+      });
     }
   }
 

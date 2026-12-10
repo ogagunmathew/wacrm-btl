@@ -94,9 +94,47 @@ monitor (UptimeRobot, Better Stack, Healthchecks.io) at it with a
 sent as an `x-health-token` header. Generate one with
 `node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"`.
 
-For exception-level error tracking (stack traces from any route), add
-an error tracker such as Sentry separately; this endpoint covers the
-background work that would otherwise fail silently.
+### Error tracking with Sentry (optional)
+
+Sentry is built in and stays off until you set `SENTRY_DSN`. Create a
+free project at sentry.io (platform: Next.js), copy its DSN, and set:
+
+| Variable | Where | Purpose |
+|---|---|---|
+| `SENTRY_DSN` | runtime | Server errors, background-job failures, cron monitor |
+| `NEXT_PUBLIC_SENTRY_DSN` | build time | Browser errors (same DSN is fine) |
+| `SENTRY_ENVIRONMENT` | runtime | Optional label, defaults to `NODE_ENV` |
+| `SENTRY_TRACES_SAMPLE_RATE` | runtime | Optional performance tracing, 0–1, default 0 |
+| `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` | build time | Optional: upload source maps for readable stack traces |
+
+What gets reported:
+
+- any error thrown while rendering a page, in a route handler, server
+  action or the proxy (`src/instrumentation.ts`), and crashes in the
+  browser (`src/instrumentation-client.ts`, plus the
+  `(dashboard)/error.tsx` and `global-error.tsx` boundaries);
+- webhook events that fail (warning) or give up after retries (error),
+  and events that could not be recorded;
+- broadcast passes that fail in the cron;
+- each scheduled job that fails in `/api/cron`;
+- a **cron monitor** named `wacrm-cron`: `/api/cron` checks in on every
+  run, so Sentry alerts when the scheduler stops calling it or three
+  runs in a row fail. Sentry creates the monitor on the first check-in.
+
+Failures are grouped by area (`webhook-event.dead`, `cron.broadcasts`,
+…), not by message text, so one problem is one Sentry issue.
+
+**Privacy:** request bodies, headers, cookies, query strings, database
+query data, AI prompts/outputs, local variables and user details are
+all switched off (`src/lib/ops/sentry-options.ts`). Customer messages
+and phone numbers stay on your install; only stack traces, error
+messages and ids are sent. Session replay is not enabled because it
+would record customer chats. Keep it that way unless your privacy
+policy covers it.
+
+Server code reports through `reportError()` in
+`src/lib/ops/report-error.ts`, which logs to the console as before and
+forwards to Sentry when configured.
 
 ## Server-side broadcasts (migration 901)
 

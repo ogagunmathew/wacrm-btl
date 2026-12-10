@@ -3039,5 +3039,11 @@
       "metaApiStatus": "Meta API 오류: {status}",
       "syncFailed": "템플릿을 동기화하지 못했습니다"
     }
+  },
+  "ErrorBoundary": {
+    "title": "문제가 발생했습니다",
+    "description": "이 페이지에서 예기치 않은 오류가 발생했으며 이미 보고되었습니다. 다시 시도하거나 페이지를 새로고침하세요.",
+    "retry": "다시 시도",
+    "reference": "참조: {digest}"
   }
 }
